@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { photoSaveMode } from "@/lib/inventory/photo-save";
 
 const DOWNLOAD_GAP_MS = 300;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -9,7 +10,8 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Tick the photos to save (all ticked to start), then two taps on purpose. Phones only open the share sheet
  * right after a tap, and fetching photos takes too long for the first tap to still count. Tap 1 fetches the
  * ticked photos (kept in memory); tap 2 opens the share sheet immediately so they can "Save Images" to the
- * camera roll. Desktops (no file sharing) download them instead.
+ * camera roll. Android's share sheet has no "save to gallery", so there tap 2 downloads them (Chrome saves to
+ * Downloads, which the gallery shows) and sharing is a secondary button. Desktops download them.
  */
 export function PhotoPicker({ urls, baseName }: { urls: string[]; baseName: string }) {
   const [picked, setPicked] = useState<boolean[]>(() => urls.map(() => true));
@@ -18,6 +20,8 @@ export function PhotoPicker({ urls, baseName }: { urls: string[]; baseName: stri
   const [working, setWorking] = useState(false);
   const count = picked.filter(Boolean).length;
   const canShareFiles = (list: File[]) => typeof navigator !== "undefined" && navigator.canShare?.({ files: list }) === true;
+  const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+  const modeFor = (list: File[]) => photoSaveMode({ userAgent: typeof navigator === "undefined" ? "" : navigator.userAgent, canShareFiles: canShareFiles(list) });
 
   // Changing the selection discards photos already fetched for the old selection
   const choose = (next: boolean[]) => {
@@ -40,7 +44,7 @@ export function PhotoPicker({ urls, baseName }: { urls: string[]; baseName: stri
         fetched.push(new File([blob], `${baseName}-${String(n).padStart(2, "0")}.jpg`, { type: blob.type || "image/jpeg" }));
       }
       setFiles(fetched);
-      setStatus(canShareFiles(fetched) ? "Ready — tap Save to add them to your photos." : undefined);
+      setStatus(isAndroid ? "Ready — tap Save to put them in your gallery." : modeFor(fetched) === "share" ? "Ready — tap Save to add them to your photos." : undefined);
     } catch (err) {
       setStatus(err instanceof Error && err.message.startsWith("Couldn't") ? err.message : "Couldn't get the photos, try again");
     } finally {
@@ -48,18 +52,18 @@ export function PhotoPicker({ urls, baseName }: { urls: string[]; baseName: stri
     }
   };
 
-  const savePhotos = async (list: File[]) => {
-    if (canShareFiles(list)) {
-      try {
-        await navigator.share({ files: list, title: baseName });
-        setStatus(undefined);
-      } catch (err) {
-        const name = (err as Error).name;
-        // Closing the share sheet isn't an error; NotAllowedError means the tap expired — the photos are kept
-        setStatus(name === "AbortError" ? undefined : name === "NotAllowedError" ? "Tap Save again to open sharing." : "Couldn't open sharing — try again");
-      }
-      return;
+  const sharePhotos = async (list: File[]) => {
+    try {
+      await navigator.share({ files: list, title: baseName });
+      setStatus(undefined);
+    } catch (err) {
+      const name = (err as Error).name;
+      // Closing the share sheet isn't an error; NotAllowedError means the tap expired — the photos are kept
+      setStatus(name === "AbortError" ? undefined : name === "NotAllowedError" ? "Tap again to open sharing." : "Couldn't open sharing — try again");
     }
+  };
+
+  const downloadPhotos = async (list: File[]) => {
     setWorking(true);
     for (const file of list) {
       const href = URL.createObjectURL(file);
@@ -73,7 +77,11 @@ export function PhotoPicker({ urls, baseName }: { urls: string[]; baseName: stri
       await pause(DOWNLOAD_GAP_MS);
     }
     setWorking(false);
-    setStatus(`Downloaded ${list.length} photos`);
+    setStatus(
+      isAndroid
+        ? `Saved ${list.length} to your phone's Downloads — they show in your Gallery (Downloads album) or Files → Downloads. If Chrome asks to allow multiple downloads, tap Allow.`
+        : `Downloaded ${list.length} photos`,
+    );
   };
 
   if (urls.length === 0) return <p className="text-sm text-on-surface-muted">No photos in the feed for this car yet.</p>;
@@ -116,9 +124,22 @@ export function PhotoPicker({ urls, baseName }: { urls: string[]; baseName: stri
       </ul>
 
       {files ? (
-        <button type="button" onClick={() => savePhotos(files)} disabled={working} className="btn-primary w-full px-4 py-2 sm:w-auto">
-          {canShareFiles(files) ? `Save ${plural(files.length)}` : `Download ${plural(files.length)}`}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {modeFor(files) === "share" ? (
+            <button type="button" onClick={() => sharePhotos(files)} disabled={working} className="btn-primary w-full px-4 py-2 sm:w-auto">
+              Save {plural(files.length)}
+            </button>
+          ) : (
+            <button type="button" onClick={() => downloadPhotos(files)} disabled={working} className="btn-primary w-full px-4 py-2 sm:w-auto">
+              {isAndroid ? `Save ${plural(files.length)} to phone` : `Download ${plural(files.length)}`}
+            </button>
+          )}
+          {isAndroid && canShareFiles(files) && (
+            <button type="button" onClick={() => sharePhotos(files)} disabled={working} className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-on-surface-muted disabled:opacity-50">
+              Share instead
+            </button>
+          )}
+        </div>
       ) : (
         <button type="button" onClick={fetchPhotos} disabled={working || count === 0} className="btn-primary w-full px-4 py-2 sm:w-auto">
           {working ? "Getting photos…" : count === 0 ? "Pick at least one photo" : `Get ${plural(count)}`}
