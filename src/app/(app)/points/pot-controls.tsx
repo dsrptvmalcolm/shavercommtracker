@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { createContext, useContext, useState, useTransition } from "react";
 import type { ActionState } from "@/app/(app)/admin/actions";
 import { money } from "@/lib/format";
 import { monthLabel } from "@/lib/months";
@@ -10,31 +10,64 @@ import { ADMIN_UNSURE, keepForm } from "./keep-form";
 
 const CLEAR_FIRST = "Clear the waiting requests first";
 
+const SetErrorContext = createContext<((error: string | undefined) => void) | null>(null);
+
+/**
+ * Wraps ClosePot or ReopenPot and shows why one was refused. If another admin got there first, the refresh swaps
+ * one for the other, so the message has to live out here. Key it by month.
+ */
+export function PotControls({ children }: { children: React.ReactNode }) {
+  const [error, setError] = useState<string>();
+  return (
+    <SetErrorContext value={setError}>
+      {children}
+      {/* ClosePot says CLEAR_FIRST itself, for as long as it's true */}
+      {error && error !== CLEAR_FIRST && (
+        <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">{error}</p>
+      )}
+    </SetErrorContext>
+  );
+}
+
+const usePotAction = () => {
+  const setError = useContext(SetErrorContext);
+  if (!setError) throw new Error("Pot controls must be inside PotControls");
+  const [pending, start] = useTransition();
+  const run = (action: () => Promise<ActionState>) => {
+    setError(undefined);
+    start(async () => {
+      const res = await keepForm(action, ADMIN_UNSURE);
+      setError(res?.error);
+    });
+  };
+  return { pending, run };
+};
+
 type Props = {
   month: string;
   /** Both what's shown and what's submitted, so the two can't differ */
   figures: CloseFigures;
   names: Record<string, string>;
-  /** Names of inactive people with approved points */
+  /** Names of inactive people with approved or waiting requests */
   notIncluded: string[];
   hasWaiting: boolean;
 };
 
 /** The final review before a finished month's pot becomes spiffs. */
 export function ClosePot({ month, figures, names, notIncluded, hasWaiting }: Props) {
-  const [state, close, pending] = useActionState<ActionState, FormData>(
-    (prev, formData) => keepForm(() => closePot(prev, formData), ADMIN_UNSURE),
-    {},
-  );
+  const { pending, run } = usePotAction();
   const { cars, per_car, payouts } = figures;
   const nobodyPaid = payouts.every((p) => p.amount === 0);
-  // The database refuses with the same words, which would linger after the queue is cleared
-  const message = hasWaiting ? CLEAR_FIRST : state.error === CLEAR_FIRST ? undefined : state.error;
+
+  const close = () => {
+    const formData = new FormData();
+    formData.set("month", month);
+    formData.set("figures", JSON.stringify(figures));
+    run(() => closePot({}, formData));
+  };
 
   return (
-    <form action={close} className="card space-y-4 p-6">
-      <input type="hidden" name="month" value={month} />
-      <input type="hidden" name="figures" value={JSON.stringify(figures)} />
+    <div className="card space-y-4 p-6">
       <h2 className="display text-xl text-white">Close the {monthLabel(month)} pot</h2>
       <p className="text-sm">
         {cars} {cars === 1 ? "car" : "cars"} × {money(per_car)} = <strong className="text-primary">{money(cars * per_car)}</strong>
@@ -61,31 +94,24 @@ export function ClosePot({ month, figures, names, notIncluded, hasWaiting }: Pro
         Anyone who should be paid but has been made inactive needs to be reactivated before you close.
       </p>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending || hasWaiting} className="btn-primary">
+        <button type="button" onClick={close} disabled={pending || hasWaiting} className="btn-primary">
           {pending ? "Closing…" : nobodyPaid ? "Close pot — nobody is paid" : "Close pot and add spiffs"}
         </button>
-        {message && <p role="alert" className="text-sm text-danger">{message}</p>}
+        {hasWaiting && <p className="text-sm text-danger">{CLEAR_FIRST}</p>}
       </div>
-    </form>
+    </div>
   );
 }
 
 export function ReopenPot({ month }: { month: string }) {
-  const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const { pending, run } = usePotAction();
 
   const reopen = () => {
     if (!confirm(`This removes everyone's pot payout for ${monthLabel(month).split(" ")[0]} until you close it again.`)) return;
-    start(async () => {
-      const res = await keepForm(() => reopenPot(month), ADMIN_UNSURE);
-      setError(res?.error);
-    });
+    run(() => reopenPot(month));
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" onClick={reopen} disabled={pending} className="btn-danger">{pending ? "Reopening…" : "Reopen pot"}</button>
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    </div>
+    <button type="button" onClick={reopen} disabled={pending} className="btn-danger">{pending ? "Reopening…" : "Reopen pot"}</button>
   );
 }

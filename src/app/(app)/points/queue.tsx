@@ -2,8 +2,9 @@ import { getPhotoUrls, type PotClose, type Staff } from "@/lib/data";
 import { shortDate } from "@/lib/format";
 import { monthLabel } from "@/lib/months";
 import { waitingQueue } from "@/lib/points/pot-review";
-import { approvedCount, duplicateLinkIds, linkHost, type PointItem, type PointRequest } from "@/lib/points/request";
+import { approvedCount, duplicateLinkIds, type PointItem, type PointRequest } from "@/lib/points/request";
 import { DecideControls, DecideList } from "./decide-controls";
+import { EvidenceLink } from "./evidence-link";
 
 /** Null when storage can't be reached, which must not take down the queue. */
 const signPhotos = async (paths: string[]): Promise<Map<string, string> | null> => {
@@ -66,7 +67,8 @@ export async function Queue({ month, requests, staff, items, closes }: Props) {
                   <p className="whitespace-pre-wrap break-words text-sm">{r.note}</p>
                   {r.link && <EvidenceLink link={r.link} reused={reusedLinks.has(r.id)} />}
                   {r.photoPath && <EvidencePhoto url={photos?.get(r.photoPath)} alt={`Photo from ${name}`} />}
-                  <DecideControls id={r.id} updatedAt={r.updatedAt} label={`${name} — ${itemName}`} />
+                  {/* Keyed so a typed reason never carries over to a newer version of the request */}
+                  <DecideControls key={r.updatedAt} id={r.id} updatedAt={r.updatedAt} label={`${name} — ${itemName}`} />
                 </li>
               );
             })}
@@ -74,29 +76,6 @@ export async function Queue({ month, requests, staff, items, closes }: Props) {
         )}
       </DecideList>
     </section>
-  );
-}
-
-/** Always names the site the link really opens, so a disguised link stands out. */
-function EvidenceLink({ link, reused }: { link: string; reused: boolean }) {
-  const host = linkHost(link);
-  return (
-    <div className="text-sm">
-      {host ? (
-        <>
-          <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 max-w-full items-center text-primary hover:underline">
-            <span className="line-clamp-2 min-w-0 break-all">{link}</span>
-          </a>
-          <p className="break-all text-on-surface-muted">Opens <strong className="text-white">{host}</strong></p>
-        </>
-      ) : (
-        <>
-          <p className="break-all">{link}</p>
-          <p className="text-danger">This link can&apos;t be opened</p>
-        </>
-      )}
-      {reused && <p className="mt-1 font-bold text-danger">Same link used on another request</p>}
-    </div>
   );
 }
 

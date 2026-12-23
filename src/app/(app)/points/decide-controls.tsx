@@ -4,11 +4,13 @@ import { createContext, type FormEvent, useContext, useState, useTransition } fr
 import { decidePoint } from "./actions";
 import { ADMIN_UNSURE, keepForm } from "./keep-form";
 
-type Problem = { id: string; label: string; message: string };
+type Problem = { label: string; message: string };
+/** By request id, so one refusal never hides another */
+type Problems = Record<string, Problem>;
 
 const ProblemContext = createContext<{
-  problem: Problem | null;
-  setProblem: React.Dispatch<React.SetStateAction<Problem | null>>;
+  problems: Problems;
+  setProblem: (id: string, problem: Problem | null) => void;
 } | null>(null);
 
 /**
@@ -16,14 +18,19 @@ const ProblemContext = createContext<{
  * request itself (withdrawn, or decided by someone else), so its message moves to the top of the list.
  */
 export function DecideList({ ids, children }: { ids: string[]; children: React.ReactNode }) {
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [problems, setProblems] = useState<Problems>({});
+  const setProblem = (id: string, problem: Problem | null) =>
+    setProblems((prev) => {
+      const others = Object.fromEntries(Object.entries(prev).filter(([key]) => key !== id));
+      return problem ? { ...others, [id]: problem } : others;
+    });
   return (
-    <ProblemContext value={{ problem, setProblem }}>
-      {problem && !ids.includes(problem.id) && (
-        <p role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
-          {problem.label}: {problem.message}
+    <ProblemContext value={{ problems, setProblem }}>
+      {Object.entries(problems).filter(([id]) => !ids.includes(id)).map(([id, { label, message }]) => (
+        <p key={id} role="alert" className="rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
+          {label}: {message}
         </p>
-      )}
+      ))}
       {children}
     </ProblemContext>
   );
@@ -43,16 +50,17 @@ type Props = {
 export function DecideControls({ id, updatedAt, label, approved = false }: Props) {
   const context = useContext(ProblemContext);
   if (!context) throw new Error("DecideControls must be inside DecideList");
-  const { problem, setProblem } = context;
+  const { problems, setProblem } = context;
+  const problem = problems[id];
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
 
   const decide = (approve: boolean) => {
-    setProblem(null);
+    setProblem(id, null);
     start(async () => {
       const res = await keepForm(() => decidePoint(id, approve, updatedAt, approve ? undefined : reason), ADMIN_UNSURE);
-      if (res?.error) setProblem({ id, label, message: res.error });
+      if (res?.error) setProblem(id, { label, message: res.error });
     });
   };
 
@@ -96,7 +104,7 @@ export function DecideControls({ id, updatedAt, label, approved = false }: Props
           </button>
         </div>
       )}
-      {problem?.id === id && <p role="alert" className="text-sm text-danger">{problem.message}</p>}
+      {problem && <p role="alert" className="text-sm text-danger">{problem.message}</p>}
     </div>
   );
 }

@@ -26,9 +26,12 @@ export const closedPotRows = (payouts: PotShare[], requests: PointRequest[]): Po
   return payouts.map((p) => ({ ...p, byItem: byItem.get(p.staffId) ?? {} }));
 };
 
-/** People with approved points who aren't in the split. */
+/**
+ * People with approved or waiting requests who aren't in the split, so someone made inactive by mistake is noticed.
+ * Pass one month's requests.
+ */
 export const notIncludedIds = (requests: PointRequest[], includedIds: ReadonlySet<string>): string[] => [
-  ...new Set(requests.filter((r) => r.status === "approved" && !includedIds.has(r.staffId)).map((r) => r.staffId)),
+  ...new Set(requests.filter((r) => r.status !== "declined" && !includedIds.has(r.staffId)).map((r) => r.staffId)),
 ];
 
 /** The figures an admin reviewed, in the shape `close_pot` checks. The database verifies the amounts. */

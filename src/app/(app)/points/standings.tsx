@@ -5,7 +5,7 @@ import { APP_TIMEZONE, isClosed } from "@/lib/months";
 import { closedPotRows, closeFigures, notIncludedIds, openPotRows, potIfClosedNow, waitingQueue, type PotRow } from "@/lib/points/pot-review";
 import type { PointItem, PointRequest } from "@/lib/points/request";
 import { DecideControls, DecideList } from "./decide-controls";
-import { ClosePot, ReopenPot } from "./pot-controls";
+import { ClosePot, PotControls, ReopenPot } from "./pot-controls";
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 });
 
@@ -43,20 +43,22 @@ export async function Standings({ month, pot, requests: allRequests, staff, item
         {notIncluded.length > 0 && <p className="text-sm text-on-surface-muted">Not included (inactive): {notIncluded.join(", ")}</p>}
         {canDecline.length > 0 && <ApprovedRequests rows={rows} requests={canDecline} names={names} items={items} />}
       </DecideList>
-      {close ? (
-        <ClosedPot close={close} liveCars={await getStoreUnits(month)} closedBy={close.closedBy ? names.get(close.closedBy) : undefined} />
-      ) : (
-        // The page only shows standings from the first points month on
-        isClosed(month) && (
-          <ClosePot
-            month={month}
-            figures={closeFigures(pot, rows)}
-            names={Object.fromEntries(names)}
-            notIncluded={notIncluded}
-            hasWaiting={waitingQueue(requests, active, new Set()).length > 0}
-          />
-        )
-      )}
+      <PotControls key={month}>
+        {close ? (
+          <ClosedPot close={close} liveCars={await getStoreUnits(month)} closedBy={close.closedBy ? names.get(close.closedBy) : undefined} />
+        ) : (
+          // The page only shows standings from the first points month on
+          isClosed(month) && (
+            <ClosePot
+              month={month}
+              figures={closeFigures(pot, rows)}
+              names={Object.fromEntries(names)}
+              notIncluded={notIncluded}
+              hasWaiting={waitingQueue(requests, active, new Set()).length > 0}
+            />
+          )
+        )}
+      </PotControls>
     </section>
   );
 }
@@ -120,7 +122,7 @@ function ApprovedRequests({ rows, requests, names, items }: { rows: PotRow[]; re
                       <span className="min-w-0 text-primary">{itemName}</span>
                       <span className="shrink-0 text-on-surface-muted">{shortDate(r.workDate)}</span>
                     </Link>
-                    <DecideControls id={r.id} updatedAt={r.updatedAt} label={`${name} — ${itemName}`} approved />
+                    <DecideControls key={r.updatedAt} id={r.id} updatedAt={r.updatedAt} label={`${name} — ${itemName}`} approved />
                   </li>
                 );
               })}

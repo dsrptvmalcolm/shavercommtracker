@@ -5,6 +5,7 @@ import { getAllStaff, getPhotoUrls, getPointItems, getPointRequest, getPointsSta
 import { shortDate } from "@/lib/format";
 import { todayIso } from "@/lib/months";
 import type { PointRequest } from "@/lib/points/request";
+import { EvidenceLink } from "../evidence-link";
 import { RequestForm } from "../request-form";
 
 const STATUS = { waiting: "Waiting", approved: "Approved", declined: "Declined" } as const;
@@ -81,9 +82,7 @@ function RequestDetails({ request: r, photoUrl }: { request: PointRequest; photo
         <div>
           <dt className="field-label">Link</dt>
           <dd>
-            <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 max-w-full items-center text-primary hover:underline">
-              <span className="min-w-0 break-all">{r.link}</span>
-            </a>
+            <EvidenceLink link={r.link} />
           </dd>
         </div>
       )}
