@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getAllStaff, getPaidMonths, getSalespersonMonth, getUnitsByMonth, requireMe, isPorterOnly } from "@/lib/data";
+import { getAdjustmentMonths, getAllStaff, getPaidMonths, getSalespersonMonth, getUnitsByMonth, requireMe, isPorterOnly } from "@/lib/data";
 import { money, units as fmtUnits } from "@/lib/format";
-import { currentMonth, monthLabel, shiftMonth } from "@/lib/months";
+import { historyMonths } from "@/lib/history-months";
+import { currentMonth, monthLabel } from "@/lib/months";
 
 export default async function HistoryPage({ searchParams }: { searchParams: Promise<{ staff?: string }> }) {
   const me = await requireMe();
@@ -11,10 +12,12 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const staff = sp.staff && me.is_admin ? (await getAllStaff()).find((s) => s.id === sp.staff) : me;
   if (!staff) notFound();
 
-  const [paid, unitsByMonth] = await Promise.all([getPaidMonths(staff.id), getUnitsByMonth(staff.id)]);
-  const first = [...unitsByMonth.keys(), ...paid.map((p) => p.month)].sort()[0] ?? currentMonth();
-  const months: string[] = [];
-  for (let m = currentMonth(); m >= first; m = shiftMonth(m, -1)) months.push(m);
+  const [paid, unitsByMonth, adjustmentMonths] = await Promise.all([
+    getPaidMonths(staff.id),
+    getUnitsByMonth(staff.id),
+    getAdjustmentMonths(staff.id),
+  ]);
+  const months = historyMonths([...unitsByMonth.keys(), ...paid.map((p) => p.month), ...adjustmentMonths], currentMonth());
 
   // Paid months are stored; everything since is calculated live
   const rows = await Promise.all(

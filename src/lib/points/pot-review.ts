@@ -5,11 +5,11 @@ import { standingsFor, type PointRequest } from "./request";
 export type PotRow = PotShare & { byItem: Record<string, number> };
 
 /** Requests an admin can decide: waiting, from active people, in months whose pot isn't closed. Keeps the order given. */
-export const waitingQueue = (
-  requests: PointRequest[],
+export const waitingQueue = <T extends Pick<PointRequest, "status" | "staffId" | "month">>(
+  requests: T[],
   activeIds: ReadonlySet<string>,
   closedMonths: ReadonlySet<string>,
-): PointRequest[] =>
+): T[] =>
   requests.filter((r) => r.status === "waiting" && activeIds.has(r.staffId) && !closedMonths.has(r.month));
 
 /** What each person would be paid if the pot closed now. Pass one month's requests. */

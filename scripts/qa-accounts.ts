@@ -24,11 +24,39 @@ const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPAB
 });
 
 const remove = async () => {
-  // Inventory rows that point at QA staff: drop their test alerts/posts/posted events, keep refresh runs but forget who ran them
-  const { data: qaStaff } = await sb.from("staff").select("id").like("email", `%${QA_DOMAIN}`);
+  // Logins first: if anything below fails, no working QA login is left behind
+  const { data: logins, error: loginsError } = await sb.auth.admin.listUsers({ perPage: 1000 });
+  if (loginsError) throw loginsError;
+  const users = logins.users.filter((u) => u.email?.endsWith(QA_DOMAIN));
+  for (const u of users) {
+    const { error } = await sb.auth.admin.deleteUser(u.id);
+    if (error) throw error;
+  }
+
+  const { data: qaStaff, error: qaStaffError } = await sb.from("staff").select("id").like("email", `%${QA_DOMAIN}`);
+  if (qaStaffError) throw qaStaffError;
   const ids = (qaStaff ?? []).map((s) => s.id as string);
   if (ids.length) {
+    // A closed pot is real pay, so only an admin may undo it
+    const payouts = await sb.from("pot_payouts").select("month").in("staff_id", ids);
+    if (payouts.error) throw payouts.error;
+    const closes = await sb.from("pot_closes").select("month").in("closed_by", ids);
+    if (closes.error) throw closes.error;
+    const months = [...new Set([...payouts.data, ...closes.data].map((p) => p.month as string))].sort();
+    if (months.length) {
+      throw new Error(
+        `Stopped: a QA person was paid from or closed the pot for ${months.join(", ")}. ${users.length} QA logins were removed; ` +
+          "the QA staff rows and their points were not. Have an admin reopen each pot on the Points page, run delete again, then close the pot again.",
+      );
+    }
+
+    // Points: drop QA people's own requests; on real people's rows only forget which QA admin decided or created them.
+    // Inventory: drop their test alerts/posts/posted events, keep refresh runs but forget who ran them
     for (const res of [
+      await sb.from("point_requests").delete().in("staff_id", ids),
+      await sb.from("point_requests").update({ decided_by: null }).in("decided_by", ids),
+      await sb.from("adjustments").update({ created_by: null }).in("created_by", ids),
+      await sb.from("deals").update({ created_by: null }).in("created_by", ids),
       await sb.from("inventory_alerts").delete().in("staff_id", ids),
       await sb.from("vehicle_posts").delete().in("posted_by", ids),
       await sb.from("vehicle_events").delete().in("by_staff", ids),
@@ -40,9 +68,6 @@ const remove = async () => {
   }
   const { count, error } = await sb.from("staff").delete({ count: "exact" }).like("email", `%${QA_DOMAIN}`);
   if (error) throw error;
-  const { data } = await sb.auth.admin.listUsers({ perPage: 1000 });
-  const users = data.users.filter((u) => u.email?.endsWith(QA_DOMAIN));
-  for (const u of users) await sb.auth.admin.deleteUser(u.id);
   console.log(`Removed ${count ?? 0} QA staff rows and ${users.length} QA logins`);
 };
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Breakdown } from "@/components/breakdown";
 import { notFound, redirect } from "next/navigation";
+import { Suspense } from "react";
 import { BarChart } from "@/components/charts/bar-chart";
 import { PaceChart } from "@/components/charts/pace-chart";
 import { DealList } from "@/components/deal-list";
@@ -93,7 +94,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <MonthNav month={month} basePath="/dashboard" params={params} />
       </div>
 
-      <PotNotice month={month} admin={viewer.me.is_admin} />
+      {/* The key lets a month switch show the page without waiting for the new notice */}
+      <Suspense key={month} fallback={null}>
+        <PotNotice month={month} admin={viewer.me.is_admin} />
+      </Suspense>
 
       <section className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         <div className="card relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-surface-card via-surface-card to-surface-subtle p-6 shadow-2xl lg:col-span-7 lg:p-10">

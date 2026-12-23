@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Breakdown } from "@/components/breakdown";
 import { BarChart } from "@/components/charts/bar-chart";
 import { PaceChart } from "@/components/charts/pace-chart";
@@ -82,7 +83,10 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
         <MonthNav month={month} basePath="/admin" />
       </div>
 
-      <PotNotice month={month} admin />
+      {/* The key lets a month switch show the page without waiting for the new notice */}
+      <Suspense key={month} fallback={null}>
+        <PotNotice month={month} admin />
+      </Suspense>
 
       <section className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
         <div className="card relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-surface-card via-surface-card to-surface-subtle p-6 shadow-2xl lg:col-span-7 lg:p-10">
@@ -101,7 +105,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
               <span className="display text-2xl text-on-surface-subtle lg:text-3xl">.{money(sum("total")).split(".")[1]}</span>
             </div>
             <p className="mt-3 text-xs text-on-surface-muted">
-              {rows.length} salespeople · {fmtUnits(storeUnits - view.houseUnits)} salesperson units + {view.houseUnits} house
+              {view.teamSize} salespeople · {fmtUnits(storeUnits - view.houseUnits)} salesperson units + {view.houseUnits} house
             </p>
           </div>
           <div className="relative flex flex-wrap gap-6 border-t border-surface-border/70 pt-6 text-xs">
@@ -135,7 +139,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
                   </span>
                 </div>
                 <span className="rounded-lg bg-primary/10 px-2.5 py-1 font-mono text-xs font-bold text-primary">
-                  +{money0((nextTier.amount - earned) * rows.length)}
+                  +{money0((nextTier.amount - earned) * view.teamSize)}
                 </span>
               </>
             ) : (
@@ -169,7 +173,7 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
         steps={tiers.map((t) => ({ at: t.units, amount: t.amount }))}
         stepDetail={(t) => `${t.at}+ units · ${money0(t.amount)}`}
         // Highest tier only, paid to every salesperson
-        gainFor={(t, cur) => (t.amount - (cur?.amount ?? 0)) * rows.length}
+        gainFor={(t, cur) => (t.amount - (cur?.amount ?? 0)) * view.teamSize}
         summary={
           earned > 0 ? (
             <>

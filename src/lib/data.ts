@@ -13,6 +13,7 @@ import { vehicleTitle, type Vehicle } from "@/lib/inventory/vehicle";
 import { waitingQueue } from "@/lib/points/pot-review";
 import type { PointItem, PointRequest, PointStatus } from "@/lib/points/request";
 import { readAll } from "@/lib/read-all";
+import { storeRoster } from "@/lib/store-roster";
 import { createClient } from "@/lib/supabase/server";
 
 export type Staff = {
@@ -347,6 +348,14 @@ export const getAdjustments = cache(async (month: string): Promise<Adjustment[]>
   if (error) throw error;
   return data.map((a) => ({ ...a, amount: num(a.amount) }));
 });
+
+/** Months where someone has a spiff, including pot payouts. Filtered here because RLS lets admins read everyone's. */
+export const getAdjustmentMonths = async (staffId: string): Promise<string[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("adjustments").select("month").eq("staff_id", staffId);
+  if (error) throw error;
+  return data.map((a) => a.month);
+};
 
 export const getPaidMonths = cache(async (staffId?: string): Promise<PaidMonth[]> => {
   const supabase = await createClient();
@@ -814,12 +823,23 @@ export const getPhotoUrls = async (paths: string[]): Promise<Map<string, string>
 export const getWaitingPointCount = cache(async (): Promise<number> => {
   const me = await getMe();
   if (!me?.is_admin) return 0;
-  const [requests, staff, closes] = await Promise.all([
-    getPointRequests({ status: "waiting" }),
+  const supabase = await createClient();
+  const [rows, staff, closes] = await Promise.all([
+    // Only what waitingQueue needs: this runs on every page
+    readAll((from, to) =>
+      supabase
+        .from("point_requests")
+        .select("staff_id, month, status")
+        .eq("status", "waiting")
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
     getAllStaff(),
     getPotCloses(),
   ]);
   const active = new Set(staff.filter((s) => s.active).map((s) => s.id));
+  const requests = rows.map((r) => ({ staffId: r.staff_id as string, month: r.month as string, status: r.status as PointStatus }));
   return waitingQueue(requests, active, new Set(closes.map((c) => c.month))).length;
 });
 
@@ -879,7 +899,10 @@ export type StoreMonthView = {
   deals: DealRow[];
   storeUnits: number;
   houseUnits: number;
+  /** Everyone with pay to show, including people who only have a pot payout */
   rows: { staff: Staff; summary: MonthSummary; paid: PaidMonth | null }[];
+  /** Salespeople on the team: who the store volume spiff is paid to */
+  teamSize: number;
   settings: SettingsRow;
 };
 
@@ -902,10 +925,10 @@ export const getStoreMonth = async (month: string): Promise<StoreMonthView> => {
   );
   // Someone owed a pot share still needs a row, but gets no store volume spiff from it
   const potIds = new Set(adjustments.filter((a) => a.pot_month === month).map((a) => a.staff_id));
-  const salespeople = staff.filter((s) => onTeam.has(s.id) || potIds.has(s.id));
+  const { listed, teamSize } = storeRoster(staff, onTeam, potIds);
   const engineSettings = toEngineSettings(settings);
 
-  const rows = salespeople.map((s) => ({
+  const rows = listed.map((s) => ({
     staff: s,
     summary: salespersonMonth({
       salesperson: {
@@ -927,6 +950,7 @@ export const getStoreMonth = async (month: string): Promise<StoreMonthView> => {
     storeUnits,
     houseUnits: deals.filter((d) => d.is_house).length,
     rows,
+    teamSize,
     settings,
   };
 };

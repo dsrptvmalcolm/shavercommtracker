@@ -107,7 +107,10 @@ export function ReopenPot({ month }: { month: string }) {
   const { pending, run } = usePotAction();
 
   const reopen = () => {
-    if (!confirm(`This removes everyone's pot payout for ${monthLabel(month).split(" ")[0]} until you close it again.`)) return;
+    const warning =
+      `This removes everyone's pot payout for ${monthLabel(month).split(" ")[0]} until you close it again. ` +
+      "Anyone made inactive since then will lose their share unless you reactivate them first.";
+    if (!confirm(warning)) return;
     run(() => reopenPot(month));
   };
 
