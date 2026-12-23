@@ -11,6 +11,7 @@ import type { Departure, LinkedDeal, SalesLogVehicle } from "@/lib/inventory/sal
 import type { VehicleOption } from "@/lib/inventory/vehicle-options";
 import { vehicleTitle, type Vehicle } from "@/lib/inventory/vehicle";
 import type { PointItem, PointRequest, PointStatus } from "@/lib/points/request";
+import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
 
 export type Staff = {
@@ -735,13 +736,14 @@ export const getPointRequests = async ({
   status?: PointStatus;
 }): Promise<PointRequest[]> => {
   const supabase = await createClient();
-  let q = supabase.from("point_requests").select("*");
-  if (month !== undefined) q = q.eq("month", month);
-  if (staffId !== undefined) q = q.eq("staff_id", staffId);
-  if (status !== undefined) q = q.eq("status", status);
-  const { data, error } = await q.order("created_at");
-  if (error) throw error;
-  return data.map(toPointRequest);
+  const rows = await readAll((from, to) => {
+    let q = supabase.from("point_requests").select("*");
+    if (month !== undefined) q = q.eq("month", month);
+    if (staffId !== undefined) q = q.eq("staff_id", staffId);
+    if (status !== undefined) q = q.eq("status", status);
+    return q.order("created_at").order("id").range(from, to);
+  });
+  return rows.map(toPointRequest);
 };
 
 /** One request, or null unless viewer.me owns it or is an admin. */

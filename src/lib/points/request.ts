@@ -41,8 +41,9 @@ export const cleanLink = (raw: string): string | null => {
   const hasScheme = !isHostAndPort && /^[a-z][a-z0-9+.-]*:/i.test(text);
   const url = parseUrl(hasScheme ? text : `https://${text}`);
   const isWeb = url?.protocol === "http:" || url?.protocol === "https:";
-  // A real hostname has at least one dot between two parts
-  if (!url || !isWeb || !/[^.]\.[^.]/.test(url.hostname)) throw new Error(BAD_LINK);
+  // A real hostname has at least one dot between two parts. A user or password is refused because
+  // facebook.com@evil.com reads as Facebook but opens evil.com.
+  if (!url || !isWeb || url.username || url.password || !/[^.]\.[^.]/.test(url.hostname)) throw new Error(BAD_LINK);
   return url.href;
 };
 
