@@ -33,7 +33,7 @@ All commission math is pure functions in `src/lib/commission/engine.ts`, tested 
 ## Non-negotiable conventions
 
 <!-- added 2026-10-02: initial setup -->
-- Commission rules live only in `src/lib/commission/engine.ts`. Pages and SQL never re-implement them.
+- Commission rules live only in `src/lib/commission/engine.ts`, and the points pot split only in `src/lib/commission/pot.ts`. Pages and SQL never re-implement them.
 <!-- added 2026-10-02: initial setup -->
 - Authorization lives in Postgres (RLS + security-definer functions). UI hiding is never the only guard.
 <!-- added 2026-10-02: initial setup -->
