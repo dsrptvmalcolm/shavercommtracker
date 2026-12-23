@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { MonthNav } from "@/components/month-nav";
 import { getAdjustments, getAllStaff, requireAdmin } from "@/lib/data";
@@ -66,7 +67,15 @@ export default async function SpiffsPage({ searchParams }: { searchParams: Promi
                   <td className="px-4 py-3 font-bold text-white">{names.get(a.staff_id)}</td>
                   <td className="px-4 py-3 text-on-surface-muted">{a.note}</td>
                   <td className="px-4 py-3 text-right font-mono">{money(a.amount)}</td>
-                  <td className="px-4 py-0 text-right"><RemoveButton id={a.id} /></td>
+                  <td className="px-4 py-0 text-right">
+                    {a.pot_month ? (
+                      <Link href={`/points?month=${a.pot_month}`} className="inline-flex min-h-11 items-center px-2 text-xs font-bold text-primary underline">
+                        From points pot
+                      </Link>
+                    ) : (
+                      <RemoveButton id={a.id} />
+                    )}
+                  </td>
                 </tr>
               ))}
               {adjustments.length === 0 && (

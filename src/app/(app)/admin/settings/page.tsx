@@ -89,6 +89,7 @@ export default async function SettingsPage() {
           {field("multilingual_spiff", "Multi-lingual spiff", Number(s.multilingual_spiff))}
           {field("ninety_day_spiff", "90 Day+ unit spiff", Number(s.ninety_day_spiff))}
           {field("personal_best_spiff", "Personal best spiff", Number(s.personal_best_spiff))}
+          {field("pot_per_car", "Points pot per car", s.pot_per_car, `Added to the pot for each car sold. Changes apply from ${monthLabel(month)} onward.`)}
         </section>
       </ActionForm>
 

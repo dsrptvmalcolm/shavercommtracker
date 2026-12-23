@@ -5,6 +5,7 @@ import { z } from "zod";
 import { assertNotImpersonating, getAllStaff, requireAdmin } from "@/lib/data";
 import { runIngest } from "@/lib/inventory/ingest";
 import { currentMonth } from "@/lib/months";
+import { potPerCarSchema } from "@/lib/points/pot-rate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -97,9 +98,20 @@ export async function addAdjustment(_: ActionState, formData: FormData): Promise
 
 export async function deleteAdjustment(id: string): Promise<ActionState> {
   await requireAdmin();
+  const blocked = await assertNotImpersonating();
+  if (blocked) return { error: blocked };
+  const parsed = z.guid().safeParse(id);
+  if (!parsed.success) return { error: "That spiff can't be found" };
   const supabase = await createClient();
-  const { error } = await supabase.from("adjustments").delete().eq("id", id);
+  const { data: deleted, error } = await supabase.from("adjustments").delete().eq("id", parsed.data).select("id");
   if (error) return { error: error.message };
+  // The database hides pot spiffs from deletes, so removing one "succeeds" with no rows
+  if (deleted.length === 0) {
+    const { data: left, error: readError } = await supabase.from("adjustments").select("pot_month").eq("id", parsed.data).maybeSingle();
+    if (readError) return { error: readError.message };
+    if (left?.pot_month) return { error: "That spiff comes from the points pot — reopen the pot to change it" };
+    if (left) return { error: "That spiff couldn't be removed — try again" };
+  }
   return done("Removed");
 }
 
@@ -175,6 +187,7 @@ const settingsSchema = z.object({
   multilingual_spiff: moneyStr,
   ninety_day_spiff: moneyStr,
   personal_best_spiff: moneyStr,
+  pot_per_car: potPerCarSchema,
 });
 
 /** Saves settings effective from the current month — closed months keep their rates. */
