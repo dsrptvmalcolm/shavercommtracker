@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /**
- * Floating "Log Deal" button, always within thumb reach. Hidden on the deal form itself,
- * and while any form field has focus so it never covers the field or keyboard.
+ * Floating "Log Deal" button, always within thumb reach. Hidden on the deal form itself
+ * and on point requests, where it covers the form's controls, and while any form field has
+ * focus so it never covers the field or keyboard.
  */
 export function DealFab({ label }: { label: string }) {
   const pathname = usePathname();
-  if (pathname.startsWith("/deals")) return null;
+  if (pathname.startsWith("/deals") || pathname.startsWith("/points/")) return null;
   return (
     <Link
       href="/deals/new"

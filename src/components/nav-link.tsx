@@ -3,8 +3,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** `also`: other path prefixes that belong under this tab (e.g. Settings → Staff, Spiffs). */
-export function NavLink({ href, also = [], badge = 0, children }: { href: string; also?: string[]; badge?: number; children: React.ReactNode }) {
+type Props = {
+  href: string;
+  /** Other path prefixes that belong under this tab (e.g. Settings → Staff, Spiffs) */
+  also?: string[];
+  badge?: number;
+  /** What the badge counts, for screen readers: [one, many] */
+  badgeLabel?: [string, string];
+  children: React.ReactNode;
+};
+
+export function NavLink({ href, also = [], badge = 0, badgeLabel = ["alert", "alerts"], children }: Props) {
   const pathname = usePathname();
   const active = (href === "/admin" ? pathname === href : pathname.startsWith(href)) || also.some((p) => pathname.startsWith(p));
   return (
@@ -21,7 +30,7 @@ export function NavLink({ href, also = [], badge = 0, children }: { href: string
         {badge > 0 && (
           <span className="rounded-full bg-primary px-1.5 text-xs leading-5 tracking-normal text-black">
             {badge}
-            <span className="sr-only"> {badge === 1 ? "alert" : "alerts"}</span>
+            <span className="sr-only"> {badge === 1 ? badgeLabel[0] : badgeLabel[1]}</span>
           </span>
         )}
       </span>

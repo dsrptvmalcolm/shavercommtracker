@@ -97,7 +97,7 @@ export function ClosePot({ month, figures, names, notIncluded, hasWaiting }: Pro
         <button type="button" onClick={close} disabled={pending || hasWaiting} className="btn-primary">
           {pending ? "Closing…" : nobodyPaid ? "Close pot — nobody is paid" : "Close pot and add spiffs"}
         </button>
-        {hasWaiting && <p className="text-sm text-danger">{CLEAR_FIRST}</p>}
+        {hasWaiting && <p role="alert" className="text-sm text-danger">{CLEAR_FIRST}</p>}
       </div>
     </div>
   );

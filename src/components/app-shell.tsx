@@ -12,7 +12,11 @@ export function AppShell({ viewer, alertCount = 0, pointsCount = 0, children }: 
   const { me, real, impersonating } = viewer;
   const home = homePath(me);
   const porterOnly = isPorterOnly(me);
-  const pointsLink = <NavLink href="/points" badge={pointsCount}>Points</NavLink>;
+  // Seven tabs: they need more room in the header row than one role's tabs do
+  const bothRoles = me.is_admin && me.is_salesperson;
+  const pointsLink = (
+    <NavLink href="/points" badge={pointsCount} badgeLabel={["request waiting", "requests waiting"]}>Points</NavLink>
+  );
   const links = (
     <>
       {me.is_salesperson && (
@@ -55,8 +59,8 @@ export function AppShell({ viewer, alertCount = 0, pointsCount = 0, children }: 
               <Image src="/logo.png" alt="Shaver Preferred Motors" width={36} height={36} priority className="h-9 w-9 object-contain" />
               <span className="display hidden text-lg text-white sm:inline">Shaver Team</span>
             </Link>
-            {/* Laptops and up: tabs sit in the header row */}
-            <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+            {/* Laptops and up (wider ones for both roles): tabs sit in the header row */}
+            <nav aria-label="Main" className={`hidden items-center gap-1 ${bothRoles ? "xl:flex" : "lg:flex"}`}>
               {links}
             </nav>
           </div>
@@ -67,10 +71,12 @@ export function AppShell({ viewer, alertCount = 0, pointsCount = 0, children }: 
               </Link>
             )}
             <div className={`flex items-center gap-3 ${impersonating ? "" : "sm:border-l sm:border-surface-border sm:pl-4"}`}>
-              <div className="hidden text-right xl:block">
-                <p className="text-sm font-bold leading-tight">{me.name}</p>
-                <p className="text-xs font-medium text-primary">{me.is_admin ? "Admin" : me.is_salesperson ? "Sales" : "Porter"}</p>
-              </div>
+              {!bothRoles && (
+                <div className="hidden text-right xl:block">
+                  <p className="text-sm font-bold leading-tight">{me.name}</p>
+                  <p className="text-xs font-medium text-primary">{me.is_admin ? "Admin" : me.is_salesperson ? "Sales" : "Porter"}</p>
+                </div>
+              )}
               {!impersonating && (
                 <form action={signOut}>
                   <button type="submit" className="inline-flex min-h-11 items-center px-2 text-xs font-bold uppercase tracking-wider text-on-surface-subtle hover:text-on-surface">
@@ -84,7 +90,7 @@ export function AppShell({ viewer, alertCount = 0, pointsCount = 0, children }: 
         {/* Phones and tablets: tabs get their own row; the right-edge fade on phones signals it scrolls sideways */}
         <nav
           aria-label="Main"
-          className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:none] lg:hidden"
+          className={`mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] sm:[mask-image:none] ${bothRoles ? "lg:px-10 xl:hidden" : "lg:hidden"}`}
         >
           {links}
         </nav>
