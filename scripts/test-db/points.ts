@@ -1,4 +1,4 @@
-// Checks migration 0012 (points and pot): access rules, money rules and concurrency.
+// Checks migrations 0012 and 0013 (points and pot): access rules, money rules and concurrency.
 // Run with `npm run test:db`, which starts a throwaway local cluster. Refuses any database that isn't
 // reached through a local socket, and never reads .env.local.
 import assert from "node:assert/strict";
@@ -279,6 +279,22 @@ const main = async () => {
       await refused(save("A", { link }), { message: MSG.link });
     }
     assert.equal((await request(await save("A", { link: " HTTPS://example.com/a " }))).link, "HTTPS://example.com/a");
+  });
+  await check("Requests: a link can't hide its real site behind a user or password", async () => {
+    for (const link of ["https://facebook.com@evil.com/x", "https://user:pass@example.com", "HTTP://facebook.com@evil.com?a=1"]) {
+      await refused(save("A", { link }), { code: "23514" });
+    }
+    for (const link of ["https://medium.com/@name/post", "https://example.com?to=a@example.com", "http://example.com:8080/a#b@c"]) {
+      assert.equal((await request(await save("A", { link }))).link, link);
+    }
+  });
+  await check("Requests: notes, links and decline reasons stop at 5,000 characters", async () => {
+    const link = (length: number) => "https://example.com/".padEnd(length, "a");
+    const r = await save("A", { note: "é".repeat(5000), link: link(5000) });
+    await refused(save("A", { note: "a".repeat(5001) }), { code: "23514" });
+    await refused(save("A", { link: link(5001) }), { code: "23514" });
+    await refused(decide("admin", r, false, "a".repeat(5001)), { code: "23514" });
+    await decide("admin", r, false, "a".repeat(5000));
   });
   await check("Requests: evidence is required for everything except lot org", async () => {
     for (const item_id of ["social", "review", "marketplace"]) {
