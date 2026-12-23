@@ -17,3 +17,5 @@ paths:
 - New functions: `security definer set search_path = public`, `revoke … from public, anon`, `grant … to authenticated`.
 <!-- added 2026-10-02: initial setup -->
 - Temporary scripts that touch data go in `scripts/.tmp-*.mts` and are deleted after running.
+<!-- added 2026-12-23: the reset cascade reaches far past deals -->
+- `npm run db:import -- <dir> --reset` (`scripts/import-airtable.ts`) truncates `staff` with `cascade`, which also empties every table that references it: point requests, closed pots and payouts, and the inventory feed settings, posts, events, alerts and run log. `points_config`, `point_items`, `vehicles` and stored photos stay.

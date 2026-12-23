@@ -17,6 +17,7 @@ Deal log and commission tracker for Shaver Preferred Motors (independent used-ca
 | Typecheck | `npm run typecheck` |
 | Lint | `npm run lint` |
 | Test | `npm test` |
+| Database tests | `npm run test:db` — throwaway local Postgres 17, never production (see `supabase/CLAUDE.md`) |
 | All checks | `scripts/verify.sh` (typecheck → lint → test, stops on first failure) |
 | DB migrate | `npm run db:migrate` — applies new `supabase/migrations/*.sql` **to production**; ask first |
 | Set a login password | `npm run user:password -- <email>` (prompts, hidden input) |
@@ -27,7 +28,7 @@ There is no CI and no PR flow: work is committed to `main` and Vercel deploys it
 
 ## Architecture
 
-All commission math is pure functions in `src/lib/commission/engine.ts`, tested against every 2026 Airtable deal. `src/lib/data.ts` is the only server data layer: it loads rows through Supabase (RLS enforced) and feeds the engine. Pages in `src/app/(app)/` are server components; mutations are server actions that call Postgres functions (`save_deal`, `delete_deal`, `set_deal_gross`) where access rules are enforced. Months are `YYYY-MM` in America/Chicago; pacing uses selling days (Mon–Sat minus admin-managed holidays). Decisions: `docs/decisions/`. Module details: the CLAUDE.md in each folder below.
+All commission math is pure functions in `src/lib/commission/engine.ts`, tested against every 2026 Airtable deal. `src/lib/data.ts` is the only server data layer: it loads rows through Supabase (RLS enforced) and feeds the engine. Pages in `src/app/(app)/` are server components; mutations are server actions that call Postgres functions (`save_deal`, `delete_deal`, `set_deal_gross`; points and pot functions are listed in `supabase/CLAUDE.md`) where access rules are enforced. The monthly points pot is split in `src/lib/commission/pot.ts` and reaches pay as a spiff. Months are `YYYY-MM` in America/Chicago; pacing uses selling days (Mon–Sat minus admin-managed holidays). Decisions: `docs/decisions/`. Module details: the CLAUDE.md in each folder below.
 
 ## Non-negotiable conventions
 
@@ -99,6 +100,7 @@ When compacting, always preserve the full list of modified files, the current ta
 | Need | Look in |
 |---|---|
 | Commission math, types, parity fixtures | `src/lib/commission/` → its CLAUDE.md |
+| Points requests, pot close review, photo upload | `src/lib/points/`, `src/app/(app)/points/` (see `src/lib/CLAUDE.md`, `src/app/CLAUDE.md`) |
 | Inventory feed parser, Marketplace template, vehicle helpers | `src/lib/inventory/` (see `src/lib/CLAUDE.md`) |
 | Data loading, viewer/auth, months & working days, formatting | `src/lib/` → its CLAUDE.md |
 | Pages, server actions, impersonation | `src/app/` → its CLAUDE.md |

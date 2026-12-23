@@ -72,6 +72,14 @@
 - [ ] Copy **VIN**, **Title**, **Price** and **Miles** one at a time and paste each into Facebook's matching field. Price and Miles paste as plain numbers (e.g. `21729`, `40403`).
 - [ ] Search box: the keyboard's return key says **Search** and the page doesn't zoom in.
 
+## 5c. Points photos (salesperson login, from January 1, 2027)
+
+**Do not tap Send request** — a test point on the live site would dilute everyone's real share. Tap **Cancel** when done. Each photo uploads as soon as you pick it and stays in storage, so use photos with no customer information. Run this on iPhone and Android.
+
+- [ ] **Points** → **Request a point** → **Add photo** → take a photo with the camera, holding the phone upright. "Uploading…" clears and the preview is the right way up.
+- [ ] **Change photo** → pick one from the library. The preview switches to it.
+- [ ] Turn on airplane mode (and Wi-Fi off), then **Change photo** and pick another. An error says the upload didn't finish and "Your earlier photo is still attached", and the preview goes back to the earlier photo. Turn them back.
+
 ## 6. Phone settings checks (iPhone)
 
 - [ ] **Bigger text:** Settings → Display & Brightness → Text Size, slide it up two notches. Reopen the app: nothing overlaps or gets cut off on Dashboard, Log Deal and History. *(Set it back after.)*

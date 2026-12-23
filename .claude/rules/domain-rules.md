@@ -25,3 +25,11 @@ PROTECTED — never prune based on model capability; change only when the busine
 - Confirmed commission rules: mini tier pays on every unit; 3+ products = product hat trick bonus instead of product spiffs; 2 cars same day = 2-car day, 3+ = hat trick only; split deals are 50/50 and don't count toward day spiffs; personal best is best ever, ties don't count; store volume pays the highest tier only, to every salesperson, including at zero units; house deals count only toward store volume; multi-lingual pays only to eligible salespeople.
 <!-- added 2026-10-02: initial setup -->
 - Pacing uses selling days: Monday–Saturday, minus holidays in the `holidays` table.
+
+## Points and the monthly pot
+<!-- added 2026-12-23: points and pot design approved by Malcolm -->
+- The pot is $50 per store unit, counted by sale date. The per-car amount is set on Settings → Commission and versioned by month like other settings. A new pot each month; points and pot start in the month stored in `points_config` (January 2027); nothing rolls over.
+- Four items are worth 1 point each, with no limit: Social content, Customer review, Facebook Marketplace listing, Lot org (weekly). Every request needs a note plus a link or a photo, except Lot org, where the note is enough.
+- Salespeople request points; only admin-approved points count. A salesperson never sees a teammate's points, requests, photos or payout.
+- Each share is own approved points ÷ team approved points. Anyone inactive when the pot is closed gets no share, and their points leave the team total.
+- An admin closes a finished month (no requests from active salespeople still waiting), which adds each share to pay as a spiff. A closed payout stays put even if deals change; reopening is the only way to undo a close.
