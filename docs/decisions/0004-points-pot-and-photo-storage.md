@@ -4,7 +4,7 @@
 **Status:** Accepted (design approved by Malcolm)
 
 ## Context
-Every car sold adds to a monthly team pot that salespeople split by approved points, and each point needs evidence that may be a phone photo showing customer names. The pot has to reach pay without a spreadsheet and without finished months changing on their own. Design: `docs/superpowers/specs/2026-12-23-points-pot-design.md`.
+Every car sold adds to a monthly team pot that salespeople split by approved points, and each point can carry evidence (optional since later that day, decided by Malcolm) that may be a phone photo showing customer names. The pot has to reach pay without a spreadsheet and without finished months changing on their own. Design: `docs/superpowers/specs/2026-12-23-points-pot-design.md`.
 
 ## Decision
 - **An admin closes each finished month** (Malcolm's pick). Closing stores the cars, per-car amount, pot and each person's points and amount, and adds the payouts as spiffs (`adjustments`). Only reopening undoes it.
