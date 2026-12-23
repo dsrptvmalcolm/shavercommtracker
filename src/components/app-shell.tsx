@@ -6,22 +6,27 @@ import { homePath, isPorterOnly, type Viewer } from "@/lib/data";
 import { DealFab } from "./deal-fab";
 import { NavLink } from "./nav-link";
 
-export function AppShell({ viewer, alertCount = 0, children }: { viewer: Viewer; alertCount?: number; children: React.ReactNode }) {
+type Props = { viewer: Viewer; alertCount?: number; pointsCount?: number; children: React.ReactNode };
+
+export function AppShell({ viewer, alertCount = 0, pointsCount = 0, children }: Props) {
   const { me, real, impersonating } = viewer;
   const home = homePath(me);
   const porterOnly = isPorterOnly(me);
+  const pointsLink = <NavLink href="/points" badge={pointsCount}>Points</NavLink>;
   const links = (
     <>
       {me.is_salesperson && (
         <>
           <NavLink href="/dashboard">Dashboard</NavLink>
           <NavLink href="/history">History</NavLink>
+          {pointsLink}
         </>
       )}
       {me.is_admin && (
         <>
           <NavLink href="/admin">Store</NavLink>
           <NavLink href="/admin/deals" also={["/admin/review"]}>Deals</NavLink>
+          {!me.is_salesperson && pointsLink}
         </>
       )}
       <NavLink href="/inventory" also={["/admin/sales-log"]} badge={alertCount}>Inventory</NavLink>
