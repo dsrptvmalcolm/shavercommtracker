@@ -7,7 +7,7 @@ import { createPhotoUpload } from "./actions";
 
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.8;
-const MAX_BYTES = 5 * 1024 * 1024; // the bucket's limit
+const MAX_BYTES = 50 * 1024 * 1024; // the bucket's limit
 const UNREADABLE = "That photo couldn't be read — try a screenshot or a different photo";
 const UPLOAD_FAILED = "The upload didn't finish — check your signal and try again";
 

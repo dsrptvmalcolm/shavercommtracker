@@ -1,4 +1,4 @@
-// Checks migrations 0012 and 0013 (points and pot): access rules, money rules and concurrency.
+// Checks migrations 0012 to 0014 (points and pot): access rules, money rules and concurrency.
 // Run with `npm run test:db`, which starts a throwaway local cluster. Refuses any database that isn't
 // reached through a local socket, and never reads .env.local.
 import assert from "node:assert/strict";
@@ -152,7 +152,7 @@ const main = async () => {
       { id: "lot_org", name: "Lot org (weekly)", needs_evidence: false },
     ]);
     assert.deepEqual(await sql("select public, file_size_limit::int size, allowed_mime_types types from storage.buckets where id = 'point-photos'"), [
-      { public: false, size: 5 * 1024 * 1024, types: ["image/jpeg"] },
+      { public: false, size: 50 * 1024 * 1024, types: ["image/jpeg"] },
     ]);
   });
 
