@@ -3,12 +3,14 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { salespersonMonth, storeUnitsFor } from "@/lib/commission/engine";
+import type { PotShare } from "@/lib/commission/pot";
 import type { CommissionSettings, DealInput, MonthSummary } from "@/lib/commission/types";
-import { APP_TIMEZONE, datesInMonth, isWorkingDay, monthRange, todayIso } from "@/lib/months";
+import { APP_TIMEZONE, datesInMonth, isClosed, isWorkingDay, monthRange, todayIso } from "@/lib/months";
 import type { InventoryAlert } from "@/lib/inventory/alerts";
 import type { Departure, LinkedDeal, SalesLogVehicle } from "@/lib/inventory/sales-log";
 import type { VehicleOption } from "@/lib/inventory/vehicle-options";
 import { vehicleTitle, type Vehicle } from "@/lib/inventory/vehicle";
+import type { PointItem, PointRequest, PointStatus } from "@/lib/points/request";
 import { createClient } from "@/lib/supabase/server";
 
 export type Staff = {
@@ -67,7 +69,15 @@ export type PaidMonth = {
   note: string | null;
 };
 
-export type Adjustment = { id: string; staff_id: string; month: string; amount: number; note: string };
+export type Adjustment = {
+  id: string;
+  staff_id: string;
+  month: string;
+  amount: number;
+  note: string;
+  /** Set on the spiffs close_pot adds; only reopening the pot removes them */
+  pot_month: string | null;
+};
 
 export type SettingsRow = {
   effective_month: string;
@@ -81,6 +91,7 @@ export type SettingsRow = {
   ninety_day_spiff: number;
   personal_best_spiff: number;
   store_volume_tiers: { units: number; amount: number }[];
+  pot_per_car: number;
 };
 
 const DEAL_SELECT =
@@ -223,7 +234,7 @@ export const getSettingsRows = cache(async (): Promise<SettingsRow[]> => {
   const supabase = await createClient();
   const { data, error } = await supabase.from("commission_settings").select("*").order("effective_month");
   if (error) throw error;
-  return data as SettingsRow[];
+  return data.map((r) => ({ ...r, pot_per_car: num(r.pot_per_car) })) as SettingsRow[];
 });
 
 /** The settings version in effect for a month (latest effective_month on or before it). */
@@ -650,6 +661,142 @@ export const getInventoryUpdatedAt = cache(async (): Promise<string | null> => {
   return data?.last_seen_at ?? null;
 });
 
+// Points and pot ------------------------------------------------------------
+// Row security runs as the real signed-in admin during view-as, so it returns everyone's rows then.
+// A caller showing one person's requests or payouts must pass viewer.me.id as staffId.
+
+/** First month with a pot (YYYY-MM). */
+export const getPointsStartMonth = cache(async (): Promise<string> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("points_config").select("start_month").single();
+  if (error) throw error;
+  return data.start_month;
+});
+
+export const getPointItems = cache(async (): Promise<PointItem[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("point_items").select("id, name, needs_evidence").order("sort_order");
+  if (error) throw error;
+  return data.map((i) => ({ id: i.id, name: i.name, needsEvidence: i.needs_evidence }));
+});
+
+export type PotSummary = {
+  cars: number;
+  perCar: number;
+  pot: number;
+  teamPoints: number;
+  closed: boolean;
+  /** Any waiting or approved request from an active person */
+  hasActivity: boolean;
+};
+
+/** Store-wide totals only, so any staff member can see them. */
+export const getPotSummary = cache(async (month: string): Promise<PotSummary> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("pot_summary", { p_month: month }).single();
+  if (error) throw error;
+  const row = data as Record<string, unknown>;
+  return {
+    cars: num(row.cars),
+    perCar: num(row.per_car),
+    pot: num(row.pot),
+    teamPoints: num(row.team_points),
+    closed: row.closed as boolean,
+    hasActivity: row.has_activity as boolean,
+  };
+});
+
+const toPointRequest = (r: Record<string, unknown>): PointRequest => ({
+  id: r.id as string,
+  staffId: r.staff_id as string,
+  itemId: r.item_id as string,
+  workDate: r.work_date as string,
+  month: r.month as string,
+  note: r.note as string,
+  link: r.link as string | null,
+  photoPath: r.photo_path as string | null,
+  status: r.status as PointStatus,
+  declineReason: r.decline_reason as string | null,
+  createdAt: r.created_at as string,
+  updatedAt: r.updated_at as string,
+});
+
+/**
+ * Point requests, oldest first. Without staffId an admin gets everyone's, even while viewing as a salesperson:
+ * pass viewer.me.id when showing one person's requests.
+ */
+export const getPointRequests = async ({
+  month,
+  staffId,
+  status,
+}: {
+  month?: string;
+  staffId?: string;
+  status?: PointStatus;
+}): Promise<PointRequest[]> => {
+  const supabase = await createClient();
+  let q = supabase.from("point_requests").select("*");
+  if (month !== undefined) q = q.eq("month", month);
+  if (staffId !== undefined) q = q.eq("staff_id", staffId);
+  if (status !== undefined) q = q.eq("status", status);
+  const { data, error } = await q.order("created_at");
+  if (error) throw error;
+  return data.map(toPointRequest);
+};
+
+/** One request, or null unless viewer.me owns it or is an admin. */
+export const getPointRequest = async (id: string): Promise<PointRequest | null> => {
+  const me = await getMe();
+  if (!me) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("point_requests").select("*").eq("id", id).maybeSingle();
+  // 22P02: the id in the URL isn't a uuid
+  if (error && error.code !== "22P02") throw error;
+  if (!data || (!me.is_admin && data.staff_id !== me.id)) return null;
+  return toPointRequest(data);
+};
+
+/**
+ * A closed month's shares, biggest first. Without staffId an admin gets everyone's, even while viewing as a
+ * salesperson: pass viewer.me.id when showing one person's share.
+ */
+export const getPotPayouts = async (month: string, staffId?: string): Promise<PotShare[]> => {
+  const supabase = await createClient();
+  let q = supabase.from("pot_payouts").select("staff_id, points, amount").eq("month", month);
+  if (staffId !== undefined) q = q.eq("staff_id", staffId);
+  const { data, error } = await q.order("amount", { ascending: false }).order("staff_id");
+  if (error) throw error;
+  return data.map((p) => ({ staffId: p.staff_id, points: p.points, amount: num(p.amount) }));
+};
+
+/**
+ * One-hour links for point photos, keyed by path. A photo that's missing or not allowed has no entry.
+ * Admins can sign anyone's: pass only paths from requests the page is allowed to show.
+ */
+export const getPhotoUrls = async (paths: string[]): Promise<Map<string, string>> => {
+  if (paths.length === 0) return new Map();
+  const supabase = await createClient();
+  const { data, error } = await supabase.storage.from("point-photos").createSignedUrls(paths, 3600);
+  if (error) throw error;
+  return new Map(data.flatMap((d) => (!d.error && d.path && d.signedUrl ? [[d.path, d.signedUrl] as const] : [])));
+};
+
+/** Requests from active people waiting on an admin, for the nav badge. 0 unless viewer.me is an admin. */
+export const getWaitingPointCount = cache(async (): Promise<number> => {
+  const me = await getMe();
+  if (!me?.is_admin) return 0;
+  const [requests, staff] = await Promise.all([getPointRequests({ status: "waiting" }), getAllStaff()]);
+  const active = new Set(staff.filter((s) => s.active).map((s) => s.id));
+  return requests.filter((r) => active.has(r.staffId)).length;
+});
+
+/** The month is over and has points, but its pot isn't closed — so pay shouldn't run yet. */
+export const isPotPending = async (month: string): Promise<boolean> => {
+  if (!isClosed(month) || month < (await getPointsStartMonth())) return false;
+  const { closed, hasActivity } = await getPotSummary(month);
+  return !closed && hasActivity;
+};
+
 // Month views ---------------------------------------------------------------
 
 export type SalespersonMonthView = {
@@ -717,7 +864,12 @@ export const getStoreMonth = async (month: string): Promise<StoreMonthView> => {
   const storeUnits = storeUnitsFor(inputs);
   const onDeals = new Set(deals.flatMap((d) => [d.salesperson_id, d.split_salesperson_id]));
   const paidIds = new Set(paid.filter((p) => p.month === month).map((p) => p.staff_id));
-  const salespeople = staff.filter((s) => onTeamFor(s, month, onDeals.has(s.id) || paidIds.has(s.id)));
+  const onTeam = new Set(
+    staff.filter((s) => onTeamFor(s, month, onDeals.has(s.id) || paidIds.has(s.id))).map((s) => s.id),
+  );
+  // Someone owed a pot share still needs a row, but gets no store volume spiff from it
+  const potIds = new Set(adjustments.filter((a) => a.pot_month === month).map((a) => a.staff_id));
+  const salespeople = staff.filter((s) => onTeam.has(s.id) || potIds.has(s.id));
   const engineSettings = toEngineSettings(settings);
 
   const rows = salespeople.map((s) => ({
@@ -729,7 +881,7 @@ export const getStoreMonth = async (month: string): Promise<StoreMonthView> => {
         priorBestUnits: priorBestUnits(s, unitsByStaff.get(s.id) ?? new Map(), month),
       },
       deals: inputs,
-      storeUnits,
+      storeUnits: onTeam.has(s.id) ? storeUnits : 0,
       adjustments: adjustments.map((a) => ({ staffId: a.staff_id, amount: a.amount, note: a.note })),
       settings: engineSettings,
     }),
