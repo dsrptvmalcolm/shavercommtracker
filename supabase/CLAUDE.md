@@ -11,6 +11,7 @@ There is one database and it is production. `npm run db:migrate` applies pending
 - `0009` — `inventory_alerts` (owner or admin can read), alerts created inside `ingest_inventory` for the poster (price changes collapse into one open alert; a departure dismisses price alerts and adds a sold alert), `dismiss_inventory_alert()` (sold → clears the post + `unposted` while the car is still gone); ingest now takes an advisory lock and treats a blank feed price as unchanged; `delete_deal` gets the same role guard as `save_deal`.
 - `0010` — one open alert per car/person/kind (unique index); unposting a car dismisses its open price alerts; a car leaving twice keeps one open sold alert.
 - `0011` — `deals.vehicle_id`; private `vehicle_for_deal(stock, sale_date)` (exact stock match, sale date on/after the car's lot date, most recent car wins; not callable by app users); `save_deal` re-sets the link on every save (0008 guards kept); one-time backfill.
+- `0012` — points and the monthly pot: `commission_settings.pot_per_car`, `points_config` (start month), `point_items`, `point_requests`, `pot_closes`, `pot_payouts`, `adjustments.pot_month`, private `point-photos` bucket. Writes only via `save_point_request`, `withdraw_point_request`, `decide_point_request`, `close_pot`, `reopen_pot`; `pot_summary` gives everyone totals only. Every request write and close locks its month(s) first (`lock_points_months`), then reads. `close_pot` checks the split from `src/lib/commission/pot.ts` and never computes it. Admins can't write `adjustments` rows that have a `pot_month`.
 
 ## Local conventions
 <!-- added 2026-10-02: initial setup -->
@@ -23,3 +24,7 @@ There is one database and it is production. `npm run db:migrate` applies pending
 - Compare nullable ownership with `IS DISTINCT FROM` (house deals have no salesperson).
 <!-- added 2026-10-02: initial setup -->
 - After a migration, verify RLS as a salesperson: `set local role authenticated; select set_config('request.jwt.claims', '{"email":"…"}', true);` inside a rolled-back transaction.
+<!-- added 2026-12-23: points and pot -->
+- Test a migration locally before asking to apply it: `npm run test:db -- <draft.sql>`, then `npm run test:db`. It uses a throwaway Postgres 17 cluster (`scripts/test-db/`), never production. The Supabase parts are a stub, so re-check RLS on the real project after migrating.
+<!-- added 2026-12-23: points and pot -->
+- Grant new tables to the API roles explicitly (`grant select … to authenticated`): since 2026-10-30 Supabase no longer does it automatically.
