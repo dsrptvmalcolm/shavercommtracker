@@ -1,7 +1,8 @@
 "use client";
 
-import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, useEffect, useReducer, useRef } from "react";
 import { fitWithin } from "@/lib/points/photo-size";
+import { blobUrls, type Photo, photoReducer, startPhoto } from "@/lib/points/photo-state";
 import { createPhotoUpload } from "./actions";
 
 const MAX_EDGE = 1600;
@@ -46,62 +47,54 @@ const putPhoto = async (url: string, photo: Blob, signal: AbortSignal): Promise<
   if (!res.ok) throw new Error(`upload failed: ${res.status}`);
 };
 
-type Photo = { path: string; url?: string };
 type Props = {
   /** The photo already on the request. No url when the file is missing. */
   initial?: Photo;
   onUploading: (uploading: boolean) => void;
 };
 
-/** One optional photo. It uploads as soon as it's picked; the form only sends its path (`photo_path`). */
+/**
+ * One optional photo. It uploads as soon as it's picked; the form only sends its path (`photo_path`).
+ * The last good photo stays attached until a replacement has fully uploaded (see photo-state.ts).
+ */
 export function PhotoField({ initial, onUploading }: Props) {
-  const [path, setPath] = useState(initial?.path ?? "");
-  const [preview, setPreview] = useState(initial?.url);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string>();
-  // The latest pick. Anything an earlier pick finishes later is ignored.
-  const current = useRef<AbortController>(null);
+  const [state, dispatch] = useReducer(photoReducer, initial, startPhoto);
+  const { saved, pending, error } = state;
+  const uploading = pending !== null;
+  const lastPick = useRef(0);
+  const request = useRef<AbortController>(null);
+  const previews = useRef<string[]>([]);
 
-  useEffect(() => () => {
-    if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
-  }, [preview]);
+  useEffect(() => onUploading(uploading), [uploading, onUploading]);
 
-  const start = (busy: boolean): AbortController => {
-    current.current?.abort();
-    const pick = new AbortController();
-    current.current = pick;
-    setPath("");
-    setPreview(undefined);
-    setError(undefined);
-    setUploading(busy);
-    onUploading(busy);
-    return pick;
-  };
+  // Release previews once nothing can show them again
+  useEffect(() => {
+    const inUse = blobUrls(state);
+    previews.current.filter((url) => !inUse.includes(url)).forEach((url) => URL.revokeObjectURL(url));
+    previews.current = inUse;
+  }, [state]);
+  useEffect(() => () => previews.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   const upload = async (file: File) => {
-    const { signal } = start(true);
-    const finish = (message?: string) => {
-      if (signal.aborted) return;
-      if (message) setPreview(undefined);
-      setError(message);
-      setUploading(false);
-      onUploading(false);
-    };
+    request.current?.abort();
+    const { signal } = (request.current = new AbortController());
+    const pick = ++lastPick.current;
+    dispatch({ type: "pick", pick });
 
     const photo = await toJpeg(file).catch(() => null);
     if (signal.aborted) return;
-    if (!photo) return finish(UNREADABLE);
-    setPreview(URL.createObjectURL(photo));
+    if (!photo) return dispatch({ type: "failed", pick, message: UNREADABLE });
+    dispatch({ type: "ready", pick, url: URL.createObjectURL(photo) });
     try {
       const target = await createPhotoUpload();
       if (signal.aborted) return;
-      if ("error" in target) return finish(target.error);
+      if ("error" in target) return dispatch({ type: "failed", pick, message: target.error });
       await putPhoto(target.url, photo, signal);
+      dispatch({ type: "uploaded", pick, path: target.path });
+    } catch (err) {
       if (signal.aborted) return;
-      setPath(target.path);
-      finish();
-    } catch {
-      finish(UPLOAD_FAILED);
+      console.error("point photo upload failed:", (err as Error).message);
+      dispatch({ type: "failed", pick, message: UPLOAD_FAILED });
     }
   };
 
@@ -111,16 +104,22 @@ export function PhotoField({ initial, onUploading }: Props) {
     if (file) void upload(file);
   };
 
-  const hasPhoto = Boolean(path) || uploading;
+  const onRemove = () => {
+    request.current?.abort();
+    dispatch({ type: "remove" });
+  };
+
+  const hasPhoto = saved !== null || uploading;
+  const preview = pending?.url ?? saved?.url;
   return (
     <div>
       <span className="field-label">Photo</span>
-      <input type="hidden" name="photo_path" value={path} />
+      <input type="hidden" name="photo_path" value={saved?.path ?? ""} />
       {preview ? (
         // eslint-disable-next-line @next/next/no-img-element -- private signed link or local preview
         <img src={preview} alt="Photo for this request" className="mb-3 max-h-64 max-w-full rounded-md object-contain" />
       ) : (
-        path && <p className="mb-3 text-sm text-on-surface-muted">Photo missing</p>
+        saved && <p className="mb-3 text-sm text-on-surface-muted">Photo missing</p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         {/* No `capture` and no `name`: phones offer camera and library, and the file itself never goes to our server */}
@@ -129,13 +128,18 @@ export function PhotoField({ initial, onUploading }: Props) {
           <input type="file" accept="image/*" onChange={onPick} className="sr-only" />
         </label>
         {hasPhoto && (
-          <button type="button" onClick={() => start(false)} className="btn-secondary">
+          <button type="button" onClick={onRemove} className="btn-secondary">
             Remove photo
           </button>
         )}
         <span role="status" className="text-sm text-on-surface-muted">{uploading && "Uploading…"}</span>
       </div>
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {error}
+          {saved && <span className="block text-on-surface">Your earlier photo is still attached.</span>}
+        </p>
+      )}
     </div>
   );
 }
