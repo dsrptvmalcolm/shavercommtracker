@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { StatTile } from "@/components/stat-tile";
-import { estimateShare } from "@/lib/commission/pot";
 import { getPointItems, getPointRequests, getPotPayouts, type PotSummary, type Staff } from "@/lib/data";
 import { money, shortDate } from "@/lib/format";
+import { myShare } from "@/lib/points/my-share";
 import type { PointRequest, PointStatus } from "@/lib/points/request";
 
 const GROUPS: { status: PointStatus; label: string }[] = [
@@ -27,10 +27,7 @@ export async function MyPoints({ me, month, pot, canRequest }: Props) {
     pot.closed ? getPotPayouts(month, me.id) : [],
   ]);
   const itemNames = new Map(items.map((i) => [i.id, i.name]));
-  // Someone inactive has no share, and the team total already leaves them out
-  const approved = me.active ? requests.filter((r) => r.status === "approved").length : 0;
-  const points = pot.closed ? (payouts[0]?.points ?? 0) : approved;
-  const share = pot.closed ? (payouts[0]?.amount ?? 0) : estimateShare(pot.pot, points, pot.teamPoints);
+  const { points, share } = myShare(pot, requests, payouts[0], me.active);
 
   return (
     <section className="space-y-6">

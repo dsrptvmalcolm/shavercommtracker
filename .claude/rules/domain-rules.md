@@ -29,7 +29,7 @@ PROTECTED — never prune based on model capability; change only when the busine
 ## Points and the monthly pot
 <!-- added 2026-12-23: points and pot design approved by Malcolm -->
 - The pot is $50 per store unit, counted by sale date. The per-car amount is set on Settings → Commission and versioned by month like other settings. A new pot each month; points and pot start in the month stored in `points_config` (January 2027); nothing rolls over.
-- Four items are worth 1 point each, with no limit: Social content, Customer review, Facebook Marketplace listing, Lot org (weekly). Every request needs a note plus a link or a photo, except Lot org, where the note is enough.
+- Four items are worth 1 point each, with no limit: Social content, Customer review, Facebook Marketplace listing, Lot org (weekly). A link or photo is always optional. Every request needs a note, except Lot org, where the note is optional too.
 - Salespeople request points; only admin-approved points count. A salesperson never sees a teammate's points, requests, photos or payout.
 - Each share is own approved points ÷ team approved points. Anyone inactive when the pot is closed gets no share, and their points leave the team total.
 - An admin closes a finished month (no requests from active salespeople still waiting), which adds each share to pay as a spiff. A closed payout stays put even if deals change; reopening is the only way to undo a close.

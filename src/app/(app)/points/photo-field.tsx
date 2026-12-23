@@ -113,7 +113,7 @@ export function PhotoField({ initial, onUploading }: Props) {
   const preview = pending?.url ?? saved?.url;
   return (
     <div>
-      <span className="field-label">Photo</span>
+      <span className="field-label">Photo (optional)</span>
       <input type="hidden" name="photo_path" value={saved?.path ?? ""} />
       {preview ? (
         // eslint-disable-next-line @next/next/no-img-element -- private signed link or local preview

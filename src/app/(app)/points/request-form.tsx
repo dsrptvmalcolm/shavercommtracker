@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type FormEvent, startTransition, useActionState, useState, useTransition } from "react";
 import type { ActionState } from "@/app/(app)/admin/actions";
+import { needsNote } from "@/lib/points/needs-note";
 import type { PointItem, PointRequest } from "@/lib/points/request";
 import { savePointRequest, withdrawPointRequest } from "./actions";
 import { keepForm } from "./keep-form";
@@ -30,7 +31,7 @@ export function RequestForm({ items, request, photoUrl, today, minDate }: Props)
   const [withdrawError, setWithdrawError] = useState<string>();
   const [uploading, setUploading] = useState(false);
   const [itemId, setItemId] = useState(request?.itemId ?? "");
-  const item = items.find((i) => i.id === itemId);
+  const noteNeeded = needsNote(itemId);
   const busy = saving || withdrawing;
   const error = withdrawError ?? state.error;
 
@@ -69,16 +70,11 @@ export function RequestForm({ items, request, photoUrl, today, minDate }: Props)
           <input id="work_date" name="work_date" type="date" required defaultValue={request?.workDate ?? today} min={minDate} max={today} className="input" />
         </div>
         <div className="sm:col-span-2">
-          <label htmlFor="note" className="field-label">Note</label>
-          <textarea id="note" name="note" rows={3} required maxLength={500} defaultValue={request?.note} className="input" />
+          <label htmlFor="note" className="field-label">Note{!noteNeeded && " (optional)"}</label>
+          <textarea id="note" name="note" rows={3} required={noteNeeded} maxLength={500} defaultValue={request?.note} className="input" />
         </div>
-        {item && (
-          <p className="text-sm text-on-surface-muted sm:col-span-2">
-            {item.needsEvidence ? "Add a link or a photo so an admin can check it." : "Your note is enough — a link or photo is optional."}
-          </p>
-        )}
         <div className="sm:col-span-2">
-          <label htmlFor="link" className="field-label">Link</label>
+          <label htmlFor="link" className="field-label">Link (optional)</label>
           {/* Not type="url": that refuses links typed without https:// */}
           <input id="link" name="link" type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="done" defaultValue={request?.link ?? ""} placeholder="facebook.com/…" className="input" />
         </div>

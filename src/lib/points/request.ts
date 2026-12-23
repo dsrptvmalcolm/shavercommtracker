@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { todayIso } from "../months";
+import { needsNote } from "./needs-note";
 
 export type PointStatus = "waiting" | "approved" | "declined";
 
-export type PointItem = { id: string; name: string; needsEvidence: boolean };
+export type PointItem = { id: string; name: string };
 
 export type PointRequest = {
   id: string;
@@ -69,23 +70,24 @@ const linkField = z
 
 /** The request form, checked against the time `now` returns when parsing. */
 export const requestSchemaAt = (now: () => Date) =>
-  z.object({
-    id: z.string().optional(),
-    item_id: z.string("Choose what the point is for").min(1, "Choose what the point is for"),
-    work_date: z.iso
-      .date({ error: "Add the work date", abort: true })
-      .refine((date) => date <= todayIso(now()), "The work date can't be in the future"),
-    note: z
-      .string("Add a note")
-      .trim()
-      .min(1, "Add a note")
-      .max(MAX_NOTE, `Keep the note to ${MAX_NOTE} characters or fewer`),
-    link: linkField,
-    photo_path: z
-      .string()
-      .nullish()
-      .transform((path) => path || null),
-  });
+  z
+    .object({
+      id: z.string().optional(),
+      item_id: z.string("Choose what the point is for").min(1, "Choose what the point is for"),
+      work_date: z.iso
+        .date({ error: "Add the work date", abort: true })
+        .refine((date) => date <= todayIso(now()), "The work date can't be in the future"),
+      note: z
+        .string("Add a note")
+        .trim()
+        .max(MAX_NOTE, `Keep the note to ${MAX_NOTE} characters or fewer`),
+      link: linkField,
+      photo_path: z
+        .string()
+        .nullish()
+        .transform((path) => path || null),
+    })
+    .refine((r) => r.note || !needsNote(r.item_id), { path: ["note"], message: "Add a note" });
 
 export const requestSchema = requestSchemaAt(() => new Date());
 

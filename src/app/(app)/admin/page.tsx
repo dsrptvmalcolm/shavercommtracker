@@ -4,6 +4,7 @@ import { Breakdown } from "@/components/breakdown";
 import { BarChart } from "@/components/charts/bar-chart";
 import { PaceChart } from "@/components/charts/pace-chart";
 import { MonthNav } from "@/components/month-nav";
+import { TeamPotCard } from "@/components/pot-card";
 import { PotNotice } from "@/components/pot-notice";
 import { StatTile } from "@/components/stat-tile";
 import { TierLadder } from "@/components/tier-ladder";
@@ -148,6 +149,10 @@ export default async function StorePage({ searchParams }: { searchParams: Promis
           </div>
         </div>
       </section>
+
+      <Suspense key={`pot ${month}`} fallback={null}>
+        <TeamPotCard month={month} />
+      </Suspense>
 
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <PaceChart

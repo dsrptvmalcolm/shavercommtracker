@@ -6,6 +6,7 @@ import { BarChart } from "@/components/charts/bar-chart";
 import { PaceChart } from "@/components/charts/pace-chart";
 import { DealList } from "@/components/deal-list";
 import { MonthNav } from "@/components/month-nav";
+import { MyPotCard } from "@/components/pot-card";
 import { PotNotice } from "@/components/pot-notice";
 import { StatTile } from "@/components/stat-tile";
 import { TierLadder } from "@/components/tier-ladder";
@@ -159,6 +160,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
         </div>
       </section>
+
+      {staff.is_salesperson && (
+        <Suspense key={`${staff.id} ${month}`} fallback={null}>
+          <MyPotCard staff={staff} month={month} canRequest={staff.id === me.id && canWrite} />
+        </Suspense>
+      )}
 
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <PaceChart

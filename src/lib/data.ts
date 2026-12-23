@@ -686,9 +686,9 @@ export const getPointsStartMonth = cache(async (): Promise<string> => {
 
 export const getPointItems = cache(async (): Promise<PointItem[]> => {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("point_items").select("id, name, needs_evidence").order("sort_order");
+  const { data, error } = await supabase.from("point_items").select("id, name").order("sort_order");
   if (error) throw error;
-  return data.map((i) => ({ id: i.id, name: i.name, needsEvidence: i.needs_evidence }));
+  return data;
 });
 
 export type PotSummary = {

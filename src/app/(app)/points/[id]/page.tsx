@@ -74,10 +74,12 @@ function RequestDetails({ request: r, photoUrl }: { request: PointRequest; photo
         <dt className="field-label">Work date</dt>
         <dd>{shortDate(r.workDate)}</dd>
       </div>
-      <div>
-        <dt className="field-label">Note</dt>
-        <dd className="whitespace-pre-wrap break-words">{r.note}</dd>
-      </div>
+      {r.note && (
+        <div>
+          <dt className="field-label">Note</dt>
+          <dd className="whitespace-pre-wrap break-words">{r.note}</dd>
+        </div>
+      )}
       {r.link && (
         <div>
           <dt className="field-label">Link</dt>

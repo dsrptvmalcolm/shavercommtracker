@@ -1,4 +1,4 @@
-// Checks migrations 0012 to 0014 (points and pot): access rules, money rules and concurrency.
+// Checks migrations 0012 to 0015 (points and pot): access rules, money rules and concurrency.
 // Run with `npm run test:db`, which starts a throwaway local cluster. Refuses any database that isn't
 // reached through a local socket, and never reads .env.local.
 import assert from "node:assert/strict";
@@ -28,7 +28,6 @@ const MSG = {
   notOver: "This month isn't over yet",
   future: "The work date can't be in the future",
   note: "Add a note",
-  evidence: "Add a link or a photo",
   link: "Links must start with http:// or https://",
   reason: "Say why it was declined",
 };
@@ -146,9 +145,9 @@ const main = async () => {
   await check("Seeds: start month, the four items, $50 a car and a private photo bucket", async () => {
     assert.deepEqual(await sql("select id, start_month from public.points_config"), [{ id: 1, start_month: "2027-01" }]);
     assert.deepEqual(await sql("select id, name, needs_evidence from public.point_items order by sort_order"), [
-      { id: "social", name: "Social content", needs_evidence: true },
-      { id: "review", name: "Customer review", needs_evidence: true },
-      { id: "marketplace", name: "Facebook Marketplace listing", needs_evidence: true },
+      { id: "social", name: "Social content", needs_evidence: false },
+      { id: "review", name: "Customer review", needs_evidence: false },
+      { id: "marketplace", name: "Facebook Marketplace listing", needs_evidence: false },
       { id: "lot_org", name: "Lot org (weekly)", needs_evidence: false },
     ]);
     assert.deepEqual(await sql("select public, file_size_limit::int size, allowed_mime_types types from storage.buckets where id = 'point-photos'"), [
@@ -271,8 +270,11 @@ const main = async () => {
     await save("A", { work_date: "2027-01-15" });
     await refused(save("A", { work_date: "2027-01-16" }), { message: MSG.future });
   });
-  await check("Requests: a note is required", async () => {
-    for (const note of ["", "   ", "\n\t ", null]) await refused(save("A", { note }), { message: MSG.note });
+  await check("Requests: a note is required for everything except lot org", async () => {
+    for (const note of ["", "   ", "\n\t ", null]) {
+      for (const item_id of ["social", "review", "marketplace"]) await refused(save("A", { item_id, note }), { message: MSG.note });
+      assert.equal((await request(await save("A", { item_id: "lot_org", note, link: null }))).note, "");
+    }
   });
   await check("Requests: links must be http or https", async () => {
     for (const link of ["javascript:alert(1)", "example.com", "data:text/html,x", " javascript:https://x", "x\nhttps://example.com", "https://"]) {
@@ -296,10 +298,10 @@ const main = async () => {
     await refused(decide("admin", r, false, "a".repeat(5001)), { code: "23514" });
     await decide("admin", r, false, "a".repeat(5000));
   });
-  await check("Requests: evidence is required for everything except lot org", async () => {
-    for (const item_id of ["social", "review", "marketplace"]) {
-      await refused(save("A", { item_id, link: " " }), { message: MSG.evidence });
-      await refused(save("A", { item_id, link: null, photo_path: "" }), { message: MSG.evidence });
+  await check("Requests: a link or photo is optional for every item", async () => {
+    for (const item_id of ["social", "review", "marketplace", "lot_org"]) {
+      const r = await request(await save("A", { item_id, link: " ", photo_path: "" }));
+      assert.deepEqual([r.link, r.photo_path], [null, null]);
     }
     await save("A", { item_id: "review", link: null, photo_path: photo("A") });
     const lot = await request(await save("A", { item_id: "lot_org", link: null }));

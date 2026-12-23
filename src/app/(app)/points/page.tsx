@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { MonthNav } from "@/components/month-nav";
+import { PotSize } from "@/components/pot-size";
 import {
   getAllStaff,
   getPointItems,
@@ -10,14 +11,11 @@ import {
   getViewer,
   isPorterOnly,
 } from "@/lib/data";
-import { money, money0 } from "@/lib/format";
-import { currentMonth, isMonth, monthLabel, shiftMonth } from "@/lib/months";
+import { currentMonth, isMonth, shiftMonth } from "@/lib/months";
 import { MyPoints } from "./my-points";
 import { PointsStart } from "./points-start";
 import { Queue } from "./queue";
 import { Standings } from "./standings";
-
-const dollars = (n: number) => (Number.isInteger(n) ? money0(n) : money(n));
 
 /** Everyone's requests, across all months: the queue spans months, and a reused link can be in any of them. */
 const getAdminData = async () => {
@@ -48,14 +46,7 @@ export default async function PointsPage({ searchParams }: { searchParams: Promi
       {pot ? (
         <>
           <div className="card p-6">
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="eyebrow">{monthLabel(month).split(" ")[0]} pot</h2>
-              {pot.closed && <span className="chip bg-surface-subtle text-on-surface-muted">Pot closed</span>}
-            </div>
-            <p className="display mt-2 text-5xl text-primary">{dollars(pot.pot)}</p>
-            <p className="mt-2 text-sm text-on-surface-muted">
-              {pot.cars} {pot.cars === 1 ? "car" : "cars"} sold × {dollars(pot.perCar)} each
-            </p>
+            <PotSize month={month} pot={pot} />
           </div>
           {admin && <Standings key={month} month={month} pot={pot} {...admin} />}
           {me.is_salesperson && (

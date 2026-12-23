@@ -64,7 +64,8 @@ export async function Queue({ month, requests, staff, items, closes }: Props) {
                       {approvedCount(requests, r.staffId, r.itemId, r.month)} approved this month
                     </p>
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-sm">{r.note}</p>
+                  {r.note && <p className="whitespace-pre-wrap break-words text-sm">{r.note}</p>}
+                  {!r.note && !r.link && !r.photoPath && <p className="text-sm text-on-surface-muted">No note, link or photo</p>}
                   {r.link && <EvidenceLink link={r.link} reused={reusedLinks.has(r.id)} />}
                   {r.photoPath && <EvidencePhoto url={photos?.get(r.photoPath)} alt={`Photo from ${name}`} />}
                   {/* Keyed so a typed reason never carries over to a newer version of the request */}

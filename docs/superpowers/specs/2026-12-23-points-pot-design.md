@@ -58,6 +58,7 @@ The team agreed on four activities worth rewarding beyond selling cars. Every ca
 - Admins who also sell can request points, and any admin may approve any request. The approver is recorded **(my call)**.
 
 **Evidence**
+- **Changed later on 2026-12-23 (decided by Malcolm):** a link or photo is optional for every item, and Lot org doesn't need a note either. This replaces the next line.
 - A note is required. A link and one photo are optional, but at least one of them is required **(my call)**, except for Lot org, where the note alone is enough.
 - Photos are private: only the person who submitted them and admins can open them. They may show customer names.
 
