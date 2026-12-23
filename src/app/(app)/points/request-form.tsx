@@ -1,24 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
 import { type FormEvent, startTransition, useActionState, useState, useTransition } from "react";
 import type { ActionState } from "@/app/(app)/admin/actions";
 import type { PointItem, PointRequest } from "@/lib/points/request";
 import { savePointRequest, withdrawPointRequest } from "./actions";
+import { keepForm } from "./keep-form";
 import { PhotoField } from "./photo-field";
 
 const UNSURE = "We couldn't tell if that went through — check your points before trying again";
-
-/** A dropped connection rejects the action, which would replace the whole form with an error page. */
-const keepForm = async (run: () => Promise<ActionState>): Promise<ActionState> => {
-  try {
-    return await run();
-  } catch (err) {
-    unstable_rethrow(err); // redirects after a successful save
-    return { error: UNSURE };
-  }
-};
 
 type Props = {
   items: PointItem[];
@@ -33,7 +23,7 @@ type Props = {
 
 export function RequestForm({ items, request, photoUrl, today, minDate }: Props) {
   const [state, save, saving] = useActionState<ActionState, FormData>(
-    (prev, formData) => keepForm(() => savePointRequest(prev, formData)),
+    (prev, formData) => keepForm(() => savePointRequest(prev, formData), UNSURE),
     {},
   );
   const [withdrawing, startWithdraw] = useTransition();
@@ -55,7 +45,7 @@ export function RequestForm({ items, request, photoUrl, today, minDate }: Props)
   const onWithdraw = () => {
     if (!request || !confirm("Withdraw this request? This can't be undone.")) return;
     startWithdraw(async () => {
-      const res = await keepForm(() => withdrawPointRequest(request.id));
+      const res = await keepForm(() => withdrawPointRequest(request.id), UNSURE);
       setWithdrawError(res?.error);
     });
   };

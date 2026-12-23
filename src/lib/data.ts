@@ -10,6 +10,7 @@ import type { InventoryAlert } from "@/lib/inventory/alerts";
 import type { Departure, LinkedDeal, SalesLogVehicle } from "@/lib/inventory/sales-log";
 import type { VehicleOption } from "@/lib/inventory/vehicle-options";
 import { vehicleTitle, type Vehicle } from "@/lib/inventory/vehicle";
+import { waitingQueue } from "@/lib/points/pot-review";
 import type { PointItem, PointRequest, PointStatus } from "@/lib/points/request";
 import { readAll } from "@/lib/read-all";
 import { createClient } from "@/lib/supabase/server";
@@ -771,6 +772,32 @@ export const getPotPayouts = async (month: string, staffId?: string): Promise<Po
   return data.map((p) => ({ staffId: p.staff_id, points: p.points, amount: num(p.amount) }));
 };
 
+export type PotClose = {
+  month: string;
+  cars: number;
+  perCar: number;
+  pot: number;
+  teamPoints: number;
+  closedBy: string | null;
+  closedAt: string;
+};
+
+/** Every closed pot as it was stored. Admin only (RLS): anyone else gets none. */
+export const getPotCloses = cache(async (): Promise<PotClose[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("pot_closes").select("*").order("month");
+  if (error) throw error;
+  return data.map((c) => ({
+    month: c.month,
+    cars: c.cars,
+    perCar: num(c.per_car),
+    pot: num(c.pot),
+    teamPoints: c.team_points,
+    closedBy: c.closed_by,
+    closedAt: c.closed_at,
+  }));
+});
+
 /**
  * One-hour links for point photos, keyed by path. A photo that's missing or not allowed has no entry.
  * Admins can sign anyone's: pass only paths from requests the page is allowed to show.
@@ -783,13 +810,17 @@ export const getPhotoUrls = async (paths: string[]): Promise<Map<string, string>
   return new Map(data.flatMap((d) => (!d.error && d.path && d.signedUrl ? [[d.path, d.signedUrl] as const] : [])));
 };
 
-/** Requests from active people waiting on an admin, for the nav badge. 0 unless viewer.me is an admin. */
+/** Requests an admin can decide now, for the nav badge. 0 unless viewer.me is an admin. */
 export const getWaitingPointCount = cache(async (): Promise<number> => {
   const me = await getMe();
   if (!me?.is_admin) return 0;
-  const [requests, staff] = await Promise.all([getPointRequests({ status: "waiting" }), getAllStaff()]);
+  const [requests, staff, closes] = await Promise.all([
+    getPointRequests({ status: "waiting" }),
+    getAllStaff(),
+    getPotCloses(),
+  ]);
   const active = new Set(staff.filter((s) => s.active).map((s) => s.id));
-  return requests.filter((r) => active.has(r.staffId)).length;
+  return waitingQueue(requests, active, new Set(closes.map((c) => c.month))).length;
 });
 
 /** The month is over and has points, but its pot isn't closed — so pay shouldn't run yet. */

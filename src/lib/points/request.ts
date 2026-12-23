@@ -33,6 +33,12 @@ const parseUrl = (raw: string): URL | null => {
   }
 };
 
+/** The site a link really opens, whatever its text looks like. Null when it can't be read or isn't a web link. */
+export const linkHost = (link: string): string | null => {
+  const url = parseUrl(link);
+  return url && /^https?:$/.test(url.protocol) ? url.hostname : null;
+};
+
 /** An http(s) URL, adding https:// when there's no scheme. Null when blank; throws on anything else. */
 export const cleanLink = (raw: string): string | null => {
   const text = raw.trim();
