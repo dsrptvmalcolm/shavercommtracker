@@ -12,6 +12,7 @@ There is one database and it is production. `npm run db:migrate` applies pending
 - `0010` — one open alert per car/person/kind (unique index); unposting a car dismisses its open price alerts; a car leaving twice keeps one open sold alert.
 - `0011` — `deals.vehicle_id`; private `vehicle_for_deal(stock, sale_date)` (exact stock match, sale date on/after the car's lot date, most recent car wins; not callable by app users); `save_deal` re-sets the link on every save (0008 guards kept); one-time backfill.
 - `0012` — points and the monthly pot: `commission_settings.pot_per_car`, `points_config` (start month), `point_items`, `point_requests`, `pot_closes`, `pot_payouts`, `adjustments.pot_month`, private `point-photos` bucket. Writes only via `save_point_request`, `withdraw_point_request`, `decide_point_request`, `close_pot`, `reopen_pot`; `pot_summary` gives everyone totals only. Every request write and close locks its month(s) first (`lock_points_months`), then reads. `close_pot` checks the split from `src/lib/commission/pot.ts` and never computes it. Admins can't write `adjustments` rows that have a `pot_month`: those are the pot's spiffs, and only `reopen_pot` removes them.
+- `0013`–`0014` — limits on point requests: notes, links and decline reasons up to 5,000 characters, no links with a user or password, photos up to 50 MB.
 
 ## Local conventions
 <!-- added 2026-12-23: points and pot -->
